@@ -8,7 +8,6 @@ const PDFS_DIR = path.join(__dirname, "../public/bills");
 
 if (!fs.existsSync(PDFS_DIR)) fs.mkdirSync(PDFS_DIR, { recursive: true });
 
-// Colors
 const GREEN = "#2e7d32";
 const LIGHT_GREEN = "#e8f5e9";
 const DARK = "#1a1a1a";
@@ -16,6 +15,10 @@ const GRAY = "#666666";
 const LIGHT_GRAY = "#f5f5f5";
 const WHITE = "#ffffff";
 const RED = "#c62828";
+
+function rs(amount) {
+  return `Rs. ${parseFloat(amount).toFixed(2)}`;
+}
 
 export function generateBillPdf(bill) {
   return new Promise((resolve, reject) => {
@@ -26,40 +29,37 @@ export function generateBillPdf(bill) {
 
     doc.pipe(stream);
 
-    const W = 595; // A4 width
+    const W = 595;
     const MARGIN = 40;
 
     // ── GREEN HEADER BAND ──
     doc.rect(0, 0, W, 110).fill(GREEN);
 
-    // Nursery name
     doc
       .fillColor(WHITE)
       .fontSize(26)
       .font("Helvetica-Bold")
-      .text("🌿 Sarthak Nursery", MARGIN, 22, { width: W - MARGIN * 2 });
+      .text("Sarthak Nursery", MARGIN, 22, { width: W - MARGIN * 2 });
 
-    // Tagline
     doc
       .fillColor("#a5d6a7")
       .fontSize(10)
       .font("Helvetica")
       .text("Plants | Seeds | Fertilizers | Landscaping", MARGIN, 56);
 
-    // Contact info right side
     doc
       .fillColor("#c8e6c9")
       .fontSize(9)
-      .text("📞 9373745366 / 9552163110", W - 220, 30, {
+      .text("Ph: 9373745366 / 9552163110", W - 220, 30, {
         width: 180,
         align: "right",
       })
-      .text("📍 Kadamwakwasti Pandavdand, Pune – 412201", W - 220, 46, {
+      .text("Kadamwakwasti Pandavdand, Pune - 412201", W - 220, 46, {
         width: 180,
         align: "right",
       });
 
-    // INVOICE label box
+    // INVOICE label
     doc.rect(W - 130, 68, 90, 28).fill("#1b5e20");
     doc
       .fillColor(WHITE)
@@ -70,7 +70,7 @@ export function generateBillPdf(bill) {
     // ── BILL META SECTION ──
     const metaY = 125;
 
-    // Left: customer info box
+    // Customer box
     doc.rect(MARGIN, metaY, 240, 90).fill(LIGHT_GREEN).stroke("#c8e6c9");
     doc
       .fillColor(GREEN)
@@ -86,14 +86,14 @@ export function generateBillPdf(bill) {
       .fillColor(GRAY)
       .fontSize(9)
       .font("Helvetica")
-      .text(`📞 ${bill.customer.mobile}`, MARGIN + 12, metaY + 42);
+      .text(`Ph: ${bill.customer.mobile}`, MARGIN + 12, metaY + 42);
     if (bill.customer.address) {
-      doc.text(`📍 ${bill.customer.address}`, MARGIN + 12, metaY + 56, {
+      doc.text(`Addr: ${bill.customer.address}`, MARGIN + 12, metaY + 56, {
         width: 210,
       });
     }
 
-    // Right: bill details box
+    // Bill details box
     doc
       .rect(W - MARGIN - 180, metaY, 180, 90)
       .fill(LIGHT_GREEN)
@@ -128,8 +128,8 @@ export function generateBillPdf(bill) {
         { width: 60, align: "right" },
       );
 
-    // Status badge
-    const balance = bill.grand_total - (bill.advance || 0);
+    const balance =
+      parseFloat(bill.grand_total) - parseFloat(bill.advance || 0);
     const statusText =
       balance <= 0 ? "PAID" : bill.advance > 0 ? "PARTIAL" : "PENDING";
     const statusColor =
@@ -151,7 +151,7 @@ export function generateBillPdf(bill) {
       item: MARGIN + 28,
       price: 330,
       qty: 410,
-      total: 470,
+      total: 460,
     };
 
     // Table header
@@ -162,9 +162,9 @@ export function generateBillPdf(bill) {
       .font("Helvetica-Bold")
       .text("#", col.no + 4, tableY + 7)
       .text("ITEM DESCRIPTION", col.item, tableY + 7)
-      .text("PRICE", col.price, tableY + 7)
-      .text("QTY", col.qty, tableY + 7)
-      .text("TOTAL", col.total, tableY + 7);
+      .text("PRICE", col.price, tableY + 7, { width: 70, align: "right" })
+      .text("QTY", col.qty, tableY + 7, { width: 30, align: "center" })
+      .text("TOTAL", col.total, tableY + 7, { width: 75, align: "right" });
 
     // Table rows
     let rowY = tableY + 24;
@@ -180,13 +180,13 @@ export function generateBillPdf(bill) {
       doc
         .fillColor(DARK)
         .text(item.name, col.item, rowY + 6, { width: 270 })
-        .text(`₹${parseFloat(item.price).toFixed(2)}`, col.price, rowY + 6, {
+        .text(rs(item.price), col.price, rowY + 6, {
           width: 70,
           align: "right",
         })
-        .text(`${item.qty}`, col.qty, rowY + 6, { width: 40, align: "center" })
-        .text(`₹${parseFloat(item.total).toFixed(2)}`, col.total, rowY + 6, {
-          width: 65,
+        .text(`${item.qty}`, col.qty, rowY + 6, { width: 30, align: "center" })
+        .text(rs(item.total), col.total, rowY + 6, {
+          width: 75,
           align: "right",
         });
 
@@ -196,7 +196,7 @@ export function generateBillPdf(bill) {
     // Table border
     doc.rect(MARGIN, tableY, W - MARGIN * 2, rowY - tableY).stroke("#c8e6c9");
 
-    // ── TOTALS SECTION ──
+    // ── TOTALS ──
     rowY += 16;
     const totalsX = W - MARGIN - 220;
     const totalsW = 220;
@@ -208,31 +208,34 @@ export function generateBillPdf(bill) {
           .fillColor(WHITE)
           .fontSize(11)
           .font("Helvetica-Bold")
-          .text(label, totalsX + 12, rowY + 7, { width: 120 })
-          .text(`₹${parseFloat(value).toFixed(2)}`, totalsX + 12, rowY + 7, {
+          .text(label, totalsX + 12, rowY + 7, { width: 100 })
+          .text(rs(value), totalsX + 12, rowY + 7, {
             width: totalsW - 24,
             align: "right",
           });
+        rowY += 26;
       } else {
         doc.rect(totalsX, rowY, totalsW, 22).fill(LIGHT_GRAY);
         doc
           .fillColor(color)
           .fontSize(9)
           .font(color === RED ? "Helvetica-Bold" : "Helvetica")
-          .text(label, totalsX + 12, rowY + 6, { width: 120 })
-          .text(`₹${parseFloat(value).toFixed(2)}`, totalsX + 12, rowY + 6, {
+          .text(label, totalsX + 12, rowY + 6, { width: 100 })
+          .text(rs(value), totalsX + 12, rowY + 6, {
             width: totalsW - 24,
             align: "right",
           });
+        rowY += 22;
       }
-      rowY += highlight ? 26 : 22;
     };
 
     addTotalRow("Subtotal", bill.subtotal);
-    if (bill.transport > 0) addTotalRow("Transport", bill.transport);
-    if (bill.discount > 0) addTotalRow("Discount (-)", bill.discount);
+    if (parseFloat(bill.transport) > 0)
+      addTotalRow("Transport", bill.transport);
+    if (parseFloat(bill.discount) > 0)
+      addTotalRow("Discount (-)", bill.discount);
     addTotalRow("Grand Total", bill.grand_total, true);
-    if (bill.advance > 0) addTotalRow("Advance Paid", bill.advance);
+    if (parseFloat(bill.advance) > 0) addTotalRow("Advance Paid", bill.advance);
 
     if (balance > 0) {
       addTotalRow("Balance Due", balance, false, RED);
@@ -242,7 +245,7 @@ export function generateBillPdf(bill) {
         .fillColor(GREEN)
         .fontSize(9)
         .font("Helvetica-Bold")
-        .text("✓ PAID IN FULL", totalsX + 12, rowY + 6, {
+        .text("PAID IN FULL", totalsX + 12, rowY + 6, {
           width: totalsW - 24,
           align: "center",
         });
@@ -255,27 +258,22 @@ export function generateBillPdf(bill) {
       .fillColor(GRAY)
       .fontSize(8)
       .font("Helvetica")
-      .text(
-        `Amount: ₹${parseFloat(bill.grand_total).toFixed(2)} only`,
-        MARGIN,
-        rowY,
-        { width: W - MARGIN * 2 - 240 },
-      );
+      .text(`Amount: ${rs(bill.grand_total)} only`, MARGIN, rowY);
 
     // Notes
     if (bill.notes) {
       rowY += 16;
-      doc.rect(MARGIN, rowY, W - MARGIN * 2 - 240, 30).fill(LIGHT_GREEN);
+      doc.rect(MARGIN, rowY, W - MARGIN * 2 - 240, 28).fill(LIGHT_GREEN);
       doc
         .fillColor(GREEN)
         .fontSize(8)
         .font("Helvetica-Bold")
-        .text("NOTE:", MARGIN + 8, rowY + 6);
+        .text("NOTE:", MARGIN + 8, rowY + 8);
       doc
         .fillColor(DARK)
         .font("Helvetica")
-        .text(bill.notes, MARGIN + 40, rowY + 6, {
-          width: W - MARGIN * 2 - 280,
+        .text(bill.notes, MARGIN + 48, rowY + 8, {
+          width: W - MARGIN * 2 - 290,
         });
     }
 
@@ -287,27 +285,25 @@ export function generateBillPdf(bill) {
       .fillColor("#a5d6a7")
       .fontSize(8)
       .font("Helvetica")
-      .text("Thank you for choosing Sarthak Nursery!", MARGIN, footerY + 10, {
+      .text("Thank you for choosing Sarthak Nursery!", MARGIN, footerY + 8, {
         width: W - MARGIN * 2,
         align: "center",
       });
-
     doc
       .fillColor(WHITE)
-      .fontSize(9)
+      .fontSize(10)
       .font("Helvetica-Bold")
-      .text("Visit Again 🌱", MARGIN, footerY + 24, {
+      .text("Visit Again!", MARGIN, footerY + 22, {
         width: W - MARGIN * 2,
         align: "center",
       });
-
-    // Signature
     doc
       .fillColor("#c8e6c9")
       .fontSize(8)
       .font("Helvetica")
-      .text("Authorized Signatory", W - 160, footerY + 10)
-      .text("Sarthak Kalbhor", W - 160, footerY + 22, { oblique: true });
+      .text("Authorized Signatory: Sarthak Kalbhor", W - 200, footerY + 36, {
+        width: 160,
+      });
 
     doc.end();
     stream.on("finish", () => resolve(filename));
